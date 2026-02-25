@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LogiCare — Welcome</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <style>
+    /* ── Landing / Choice Screen ── */
+    .landing-wrapper {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      background:
+        radial-gradient(ellipse at 15% 60%, rgba(249,115,22,.08) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 25%, rgba(56,189,248,.07) 0%, transparent 55%),
+        var(--bg);
+    }
+
+    .landing-logo {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    .landing-logo .icon-wrap {
+      width: 68px; height: 68px;
+      background: rgba(249,115,22,.12);
+      border: 1px solid rgba(249,115,22,.25);
+      border-radius: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .landing-logo h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -.03em;
+    }
+
+    .landing-logo p {
+      color: var(--muted);
+      font-size: .95rem;
+      margin-top: .4rem;
+      font-weight: 300;
+    }
+
+    /* Choice cards */
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .choice-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      text-decoration: none;
+      display: block;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .choice-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity .2s;
+      border-radius: inherit;
+    }
+
+    .choice-card.customer::before { background: radial-gradient(circle at 50% 0%, rgba(249,115,22,.08), transparent 70%); }
+    .choice-card.agent::before    { background: radial-gradient(circle at 50% 0%, rgba(56,189,248,.08), transparent 70%); }
+
+    .choice-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 32px rgba(0,0,0,.4);
+      text-decoration: none;
+    }
+
+    .choice-card.customer:hover { border-color: var(--accent); }
+    .choice-card.agent:hover    { border-color: var(--accent2); }
+
+    .choice-card::before { opacity: 0; }
+    .choice-card:hover::before { opacity: 1; }
+
+    .choice-icon {
+      font-size: 2.4rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .choice-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: .5rem;
+    }
+
+    .choice-desc {
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.5;
+    }
+
+    .choice-btn {
+      display: inline-block;
+      margin-top: 1.25rem;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: .82rem;
+      font-weight: 600;
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+
+    .choice-card.customer .choice-btn {
+      background: rgba(249,115,22,.15);
+      color: var(--accent);
+      border: 1px solid rgba(249,115,22,.3);
+    }
+
+    .choice-card.agent .choice-btn {
+      background: rgba(56,189,248,.15);
+      color: var(--accent2);
+      border: 1px solid rgba(56,189,248,.3);
+    }
+
+    /* Complaint form section */
+    .form-section {
+      display: none;
+      width: 100%;
+      max-width: 680px;
+      animation: fadeIn .3s ease;
+    }
+
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+    .back-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: .85rem;
+      cursor: pointer;
+      padding: 0;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: color .2s;
+    }
+    .back-btn:hover { color: var(--text); }
+
+    /* AI pills */
+    .ai-pill { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:.75rem 1rem; }
+    .ai-pill-label { font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; margin-bottom:4px; }
+    .ai-pill-value { font-weight:700; font-size:.9rem; color:var(--accent2); text-transform:capitalize; }
+    .priority-high   { color:var(--danger)  !important; }
+    .priority-medium { color:var(--warning) !important; }
+    .priority-low    { color:var(--success) !important; }
+
+    @media(max-width:500px) {
+      .choice-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="landing-wrapper">
+
+    <!-- ══ LANDING: logo + two choice cards ══ -->
+    <div id="landingScreen">
+
+      <div class="landing-logo">
+        <div class="icon-wrap">📦</div>
+        <h1>LogiCare</h1>
+        <p>Unified Customer Complaint &amp; Communication Platform</p>
+      </div>
+
+      <div class="choice-grid">
+
+        <!-- Customer choice -->
+        <a href="#" class="choice-card customer" onclick="showForm(); return false;">
+          <span class="choice-icon">🙋</span>
+          <div class="choice-title">I'm a Customer</div>
+          <div class="choice-desc">Having an issue with your delivery? File a complaint and track your shipment.</div>
+          <div class="choice-btn">Submit Complaint →</div>
+        </a>
+
+        <!-- Agent choice -->
+        <a href="/login" class="choice-card agent">
+          <span class="choice-icon">🧑‍💼</span>
+          <div class="choice-title">I'm an Agent</div>
+          <div class="choice-desc">Log in to manage complaints, track shipments, and view analytics.</div>
+          <div class="choice-btn">Agent Login →</div>
+        </a>
+
+      </div>
+    </div>
+
+    <!-- ══ COMPLAINT FORM (shown after customer clicks) ══ -->
+    <div class="form-section" id="formSection">
+
+      <button class="back-btn" onclick="showLanding()">← Back</button>
+
+      <div class="page-header">
+        <div class="tag">Customer Portal</div>
+        <h1>File a Complaint</h1>
+        <p>Having an issue with your shipment? Tell us and we'll make it right.</p>
+      </div>
+
+      <!-- Form Card -->
+      <div class="card" id="formCard">
+        <form id="complaintForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="name">Full Name</label>
+              <input type="text" id="name" placeholder="John Doe" required />
+            </div>
+            <div class="form-group">
+              <label for="email">Email Address</label>
+              <input type="email" id="email" placeholder="john@example.com" required />
+            </div>
+            <div class="form-group">
+              <label for="tracking_id">Tracking ID</label>
+              <input type="text" id="tracking_id" placeholder="e.g. TRK-20240001" required />
+            </div>
+            <div class="form-group">
+              <label for="complaint_type">Complaint Type</label>
+              <select id="complaint_type" required>
+                <option value="" disabled selected>Select a type…</option>
+                <option value="Delayed Delivery">Delayed Delivery</option>
+                <option value="Damaged Package">Damaged Package</option>
+                <option value="Wrong Item Delivered">Wrong Item Delivered</option>
+                <option value="Package Lost">Package Lost</option>
+                <option value="Poor Customer Service">Poor Customer Service</option>
+                <option value="Billing Issue">Billing Issue</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label for="description">Description</label>
+              <textarea id="description" placeholder="Describe your issue in detail — what happened, when, and what you expected…" required></textarea>
+            </div>
+          </div>
+
+          <div class="alert error" id="alertError">❌ Something went wrong. Please try again.</div>
+
+          <div style="margin-top:1.5rem; display:flex; justify-content:flex-end;">
+            <button type="submit" class="btn-primary" id="submitBtn">Submit Complaint →</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- AI Result Card -->
+      <div id="aiResultCard" style="display:none; margin-top:1.5rem;">
+        <div class="card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:1.5rem;">
+            <div style="width:44px;height:44px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🤖</div>
+            <div>
+              <div class="tag" style="margin-bottom:3px;">AI Analysis Complete</div>
+              <h2 style="font-size:1.1rem;font-weight:700;">Your complaint has been reviewed</h2>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.75rem;margin-bottom:1.25rem;">
+            <div class="ai-pill"><div class="ai-pill-label">📂 Category</div><div class="ai-pill-value" id="aiCategory">—</div></div>
+            <div class="ai-pill"><div class="ai-pill-label">⚡ Priority</div><div class="ai-pill-value" id="aiPriority">—</div></div>
+            <div class="ai-pill"><div class="ai-pill-label">🎯 Intent</div><div class="ai-pill-value" id="aiIntent" style="font-size:.78rem;">—</div></div>
+          </div>
+          <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:1rem;">
+            <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:.5rem;">💬 Expected response from our team</div>
+            <p id="aiReply" style="color:var(--text);font-size:.9rem;line-height:1.6;margin:0;font-style:italic;"></p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:1rem;">
+            <span style="color:var(--success);">✅</span>
+            <p style="color:var(--muted);font-size:.82rem;margin:0;">Complaint saved. Our team will contact you within <strong style="color:var(--text);">24–48 hours</strong>.</p>
+          </div>
+          <div style="margin-top:1.25rem;">
+            <button onclick="resetForm()" class="btn-primary" style="background:transparent;border:1px solid var(--border);color:var(--muted);">← Submit another complaint</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end formSection -->
+
+  </div><!-- end landing-wrapper -->
+
+
+  <script>
+    const form       = document.getElementById('complaintForm');
+    const submitBtn  = document.getElementById('submitBtn');
+    const alertError = document.getElementById('alertError');
+    const formCard   = document.getElementById('formCard');
+    const aiCard     = document.getElementById('aiResultCard');
+
+    function showForm() {
+      document.getElementById('landingScreen').style.display = 'none';
+      document.getElementById('formSection').style.display   = 'block';
+    }
+
+    function showLanding() {
+      document.getElementById('landingScreen').style.display = 'block';
+      document.getElementById('formSection').style.display   = 'none';
+      // Also reset if needed
+      formCard.style.display = 'block';
+      aiCard.style.display   = 'none';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      alertError.classList.remove('show');
+      submitBtn.disabled    = true;
+      submitBtn.textContent = '🤖 Analyzing with AI…';
+
+      const payload = {
+        name:           document.getElementById('name').value.trim(),
+        email:          document.getElementById('email').value.trim(),
+        tracking_id:    document.getElementById('tracking_id').value.trim(),
+        complaint_type: document.getElementById('complaint_type').value,
+        description:    document.getElementById('description').value.trim()
+      };
+
+      try {
+        const res  = await fetch('/api/submit_complaint', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (data.success && data.ai) {
+          const ai = data.ai;
+          document.getElementById('aiCategory').textContent = ai.category || '—';
+          document.getElementById('aiIntent').textContent   = ai.intent   || '—';
+          document.getElementById('aiReply').textContent    = ai.suggested_response || '—';
+          const p = document.getElementById('aiPriority');
+          p.textContent = ai.priority || 'Medium';
+          p.className   = 'ai-pill-value priority-' + (ai.priority || 'medium').toLowerCase();
+          formCard.style.display = 'none';
+          aiCard.style.display   = 'block';
+          aiCard.scrollIntoView({ behavior: 'smooth' });
+        } else {
+          alertError.textContent = '❌ ' + (data.message || 'Submission failed.');
+          alertError.classList.add('show');
+        }
+      } catch {
+        alertError.textContent = '❌ Network error. Please try again.';
+        alertError.classList.add('show');
+      }
+
+      submitBtn.disabled    = false;
+      submitBtn.textContent = 'Submit Complaint →';
+    });
+
+    function resetForm() {
+      form.reset();
+      formCard.style.display = 'block';
+      aiCard.style.display   = 'none';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+
+</body>
+</html>

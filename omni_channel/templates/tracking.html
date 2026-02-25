@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Shipment Tracking — LogiCare</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <style>
+    .search-bar { display:flex; gap:.75rem; margin-bottom:2rem; }
+    .search-bar input { flex:1; background:var(--card); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); font-family:'IBM Plex Sans',sans-serif; font-size:1rem; padding:12px 16px; outline:none; transition:border-color .2s; }
+    .search-bar input:focus { border-color:var(--accent2); }
+
+    /* Shipment info card */
+    .ship-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1rem; margin-bottom:1.5rem; }
+    .ship-meta-item { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:.9rem 1rem; }
+    .ship-meta-label { font-size:.7rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; margin-bottom:4px; }
+    .ship-meta-value { font-weight:600; font-size:.95rem; color:var(--text); }
+
+    /* Timeline */
+    .timeline { position:relative; padding-left:2rem; }
+    .timeline::before { content:''; position:absolute; left:7px; top:0; bottom:0; width:2px; background:var(--border); }
+    .timeline-item { position:relative; margin-bottom:1.25rem; }
+    .timeline-dot { position:absolute; left:-2rem; top:3px; width:14px; height:14px; border-radius:50%; background:var(--border); border:2px solid var(--surface); z-index:1; }
+    .timeline-dot.active  { background:var(--accent); box-shadow:0 0 0 3px rgba(249,115,22,.2); }
+    .timeline-dot.done    { background:var(--success); }
+    .timeline-dot.delayed { background:var(--danger); }
+    .timeline-time { font-size:.75rem; color:var(--muted); margin-bottom:3px; }
+    .timeline-status { font-weight:600; font-size:.9rem; color:var(--text); }
+    .timeline-desc { font-size:.82rem; color:var(--muted); margin-top:2px; }
+    .timeline-loc { font-size:.75rem; color:var(--accent2); margin-top:2px; }
+
+    /* Problem badges */
+    .problem-banner { padding:10px 14px; border-radius:8px; margin-bottom:1rem; font-size:.85rem; font-weight:500; }
+    .problem-delayed { background:rgba(234,179,8,.12); border:1px solid rgba(234,179,8,.3); color:var(--warning); }
+    .problem-lost    { background:rgba(239,68,68,.12);  border:1px solid rgba(239,68,68,.3);  color:var(--danger); }
+    .problem-damaged { background:rgba(249,115,22,.12); border:1px solid rgba(249,115,22,.3); color:var(--accent); }
+
+    /* Shipment table */
+    .ship-table-wrap { overflow-x:auto; border-radius:12px; border:1px solid var(--border); }
+    .courier-badge { display:inline-block; background:rgba(56,189,248,.1); color:var(--accent2); border:1px solid rgba(56,189,248,.2); padding:2px 8px; border-radius:20px; font-size:.72rem; font-weight:600; }
+    .nav-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font-family:"IBM Plex Sans",sans-serif;font-size:.83rem;font-weight:500;text-decoration:none;border:1px solid var(--border);color:var(--muted);background:transparent;transition:all .2s;}
+    .nav-btn:hover{border-color:var(--accent2);color:var(--accent2);text-decoration:none;}
+    .nav-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(249,115,22,.07);}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-brand"><span class="dot"></span>LogiCare Platform</div>
+    <div class="navbar-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/tracking" style="color:var(--accent);">Tracking</a>
+      <a href="/analytics">Analytics</a>
+      <span style="color:var(--muted);font-size:.85rem;">{{ agent }}</span>
+      <a href="/logout"><button class="btn-logout">Log Out</button></a>
+    </div>
+  </nav>
+
+  <div class="dash-wrapper">
+    <div class="page-header" style="margin-bottom:1.5rem;">
+      <div class="tag">Shipment Tracking</div>
+      <h1 style="font-size:1.8rem;">Track & Monitor Shipments</h1>
+      <p>Real-time shipment status, event timeline, and problem detection.</p>
+    </div>
+
+    <!-- Search -->
+    <div class="search-bar">
+      <input type="text" id="trackInput" placeholder="Enter Tracking ID e.g. TRK-12345" />
+      <button class="btn-primary" onclick="trackShipment()">Track →</button>
+    </div>
+
+    <!-- Tracking result -->
+    <div id="trackResult" style="display:none; margin-bottom:2rem;"></div>
+
+    <!-- All shipments table -->
+    <div class="dash-toolbar">
+      <h2>All Shipments</h2>
+      <button class="btn-primary" onclick="loadShipments()" style="padding:7px 16px;font-size:.85rem;">↻ Refresh</button>
+    </div>
+    <div class="ship-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tracking ID</th>
+            <th>Customer</th>
+            <th>Route</th>
+            <th>Courier</th>
+            <th>Weight</th>
+            <th>Status</th>
+            <th>SLA</th>
+            <th>Issues</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="shipBody"><tr><td colspan="9"><div class="spinner"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+    async function trackShipment(tid) {
+      const id = tid || document.getElementById('trackInput').value.trim();
+      if (!id) return;
+      document.getElementById('trackResult').style.display = 'block';
+      document.getElementById('trackResult').innerHTML = '<div class="spinner"></div>';
+
+      const res  = await fetch('/api/track/' + encodeURIComponent(id));
+      const data = await res.json();
+      if (!data.success || !data.shipment) {
+        document.getElementById('trackResult').innerHTML = '<div class="card"><p style="color:var(--muted);">Tracking ID not found.</p></div>';
+        return;
+      }
+      renderTrackResult(data.shipment, data.events || []);
+    }
+
+    function renderTrackResult(s, events) {
+      const problems = [];
+      if (s.is_delayed) problems.push('<div class="problem-banner problem-delayed">⚠️ <strong>Delay Detected</strong> — This shipment has been delayed beyond expected schedule.</div>');
+      if (s.is_lost)    problems.push('<div class="problem-banner problem-lost">🚨 <strong>Shipment At Risk</strong> — Package may be lost. Investigation initiated.</div>');
+      if (s.is_damaged) problems.push('<div class="problem-banner problem-damaged">📦 <strong>Damage Reported</strong> — Package was delivered with reported damage.</div>');
+
+      const slaStatus = s.is_delayed
+        ? '<span class="badge badge-open">SLA Breached</span>'
+        : '<span class="badge badge-resolved">On Time</span>';
+
+      const meta = `
+        <div class="ship-meta">
+          <div class="ship-meta-item"><div class="ship-meta-label">Tracking ID</div><div class="ship-meta-value" style="color:var(--accent2);font-family:monospace;">${esc(s.tracking_id)}</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">Customer</div><div class="ship-meta-value">${esc(s.customer_name)}</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">Route</div><div class="ship-meta-value">${esc(s.origin)} → ${esc(s.destination)}</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">Courier</div><div class="ship-meta-value">${esc(s.courier)}</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">Weight</div><div class="ship-meta-value">${s.weight_kg} kg</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">SLA (days)</div><div class="ship-meta-value">${s.sla_days} days</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">Expected By</div><div class="ship-meta-value">${esc(s.expected_by)}</div></div>
+          <div class="ship-meta-item"><div class="ship-meta-label">SLA Status</div><div class="ship-meta-value">${slaStatus}</div></div>
+        </div>`;
+
+      const STAGES = ['Order Placed','Picked Up','In Transit','At Sorting Facility','Out for Delivery','Delivered'];
+      const currentIdx = STAGES.indexOf(s.current_status);
+
+      // Progress bar
+      const pct = Math.round(((currentIdx + 1) / STAGES.length) * 100);
+      const progressBar = `
+        <div style="margin-bottom:1.5rem;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:.5rem;">
+            <span style="font-size:.82rem;color:var(--muted);">Shipment Progress</span>
+            <span style="font-size:.82rem;color:var(--accent);font-weight:600;">${esc(s.current_status)}</span>
+          </div>
+          <div style="background:var(--bg);border-radius:20px;height:8px;overflow:hidden;">
+            <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:20px;transition:width .5s;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:.5rem;">
+            ${STAGES.map((st,i) => `<span style="font-size:.65rem;color:${i<=currentIdx?'var(--text)':'var(--border)'};text-align:center;flex:1;">${st.split(' ')[0]}</span>`).join('')}
+          </div>
+        </div>`;
+
+      // Timeline
+      const timeline = events.map(ev => {
+        const isDelay = ev.is_delay;
+        const isCurrent = ev.status === s.current_status && !isDelay;
+        const dotClass = isDelay ? 'delayed' : (isCurrent ? 'active' : 'done');
+        return `
+          <div class="timeline-item">
+            <div class="timeline-dot ${dotClass}"></div>
+            <div class="timeline-time">${esc(ev.event_time)}</div>
+            <div class="timeline-status" style="${isDelay?'color:var(--danger)':''}">
+              ${isDelay ? '⚠️ ' : ''}${esc(ev.status)}
+            </div>
+            <div class="timeline-desc">${esc(ev.description)}</div>
+            <div class="timeline-loc">📍 ${esc(ev.location)}</div>
+          </div>`;
+      }).join('');
+
+      document.getElementById('trackResult').innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;">
+            <h2 style="font-size:1.1rem;font-weight:700;">Shipment Details</h2>
+            <button onclick="document.getElementById('trackResult').style.display='none'" style="background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem;">✕</button>
+          </div>
+          ${problems.join('')}
+          ${meta}
+          ${progressBar}
+          <h3 style="font-size:.9rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:1rem;">Tracking Timeline</h3>
+          <div class="timeline">${timeline || '<p style="color:var(--muted);">No events yet.</p>'}</div>
+        </div>`;
+    }
+
+    async function loadShipments() {
+      const tbody = document.getElementById('shipBody');
+      tbody.innerHTML = '<tr><td colspan="9"><div class="spinner"></div></td></tr>';
+      const res  = await fetch('/api/shipments');
+      const data = await res.json();
+      if (!data.success) { tbody.innerHTML='<tr><td colspan="9" class="empty-state">Failed to load.</td></tr>'; return; }
+
+      const statusMap = {'Order Placed':'badge-inprogress','Picked Up':'badge-inprogress','In Transit':'badge-inprogress','At Sorting Facility':'badge-inprogress','Out for Delivery':'badge-open','Delivered':'badge-resolved'};
+
+      tbody.innerHTML = data.shipments.map(s => {
+        const issues = [s.is_delayed?'⚠️ Delayed':'', s.is_lost?'🚨 Lost':'', s.is_damaged?'📦 Damaged':''].filter(Boolean).join(' ') || '✅ None';
+        return `<tr>
+          <td style="font-family:monospace;color:var(--accent2);">${esc(s.tracking_id)}</td>
+          <td>${esc(s.customer_name)}</td>
+          <td style="font-size:.82rem;color:var(--muted);">${esc(s.origin)} → ${esc(s.destination)}</td>
+          <td><span class="courier-badge">${esc(s.courier)}</span></td>
+          <td>${s.weight_kg} kg</td>
+          <td><span class="badge ${statusMap[s.current_status]||'badge-closed'}">${esc(s.current_status)}</span></td>
+          <td>${s.is_delayed ? '<span class="badge badge-open">Breached</span>' : '<span class="badge badge-resolved">On Track</span>'}</td>
+          <td style="font-size:.82rem;">${issues}</td>
+          <td><button onclick="document.getElementById('trackInput').value='${esc(s.tracking_id)}';trackShipment('${esc(s.tracking_id)}')" class="btn-primary" style="padding:5px 12px;font-size:.78rem;">Track</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    loadShipments();
+  </script>
+</body>
+</html>

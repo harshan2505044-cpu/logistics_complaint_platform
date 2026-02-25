@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agent Dashboard — LogiCare</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <style>
+    .badge-priority-high   { background:rgba(239,68,68,.15);  color:var(--danger);  border:1px solid rgba(239,68,68,.3); }
+    .badge-priority-medium { background:rgba(234,179,8,.15);  color:var(--warning); border:1px solid rgba(234,179,8,.3); }
+    .badge-priority-low    { background:rgba(34,197,94,.15);  color:var(--success); border:1px solid rgba(34,197,94,.3); }
+    .badge-cat { background:rgba(56,189,248,.1); color:var(--accent2); border:1px solid rgba(56,189,248,.2); display:inline-block; padding:2px 8px; border-radius:20px; font-size:.7rem; font-weight:600; text-transform:capitalize; }
+    .reply-row { display:none; background:rgba(56,189,248,.04); }
+    .reply-row td { padding:.75rem 1.5rem; color:var(--muted); font-size:.85rem; font-style:italic; border-top:1px dashed var(--border); }
+    .reply-toggle { cursor:pointer; color:var(--accent2); font-size:.75rem; text-decoration:underline; white-space:nowrap; }
+
+    /* Nav buttons */
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: .83rem;
+      font-weight: 500;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: transparent;
+      transition: all .2s;
+      cursor: pointer;
+    }
+    .nav-btn:hover { border-color: var(--accent2); color: var(--accent2); text-decoration: none; }
+    .nav-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(249,115,22,.07); }
+
+    /* Quick access cards row */
+    .quick-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .quick-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.3rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      text-decoration: none;
+      transition: border-color .2s, transform .15s;
+    }
+    .quick-card:hover { transform: translateY(-2px); text-decoration: none; }
+    .quick-card.orange:hover { border-color: var(--accent); }
+    .quick-card.blue:hover   { border-color: var(--accent2); }
+    .quick-card.green:hover  { border-color: var(--success); }
+
+    .quick-card-icon {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .quick-card.orange .quick-card-icon { background: rgba(249,115,22,.12); }
+    .quick-card.blue   .quick-card-icon { background: rgba(56,189,248,.12); }
+    .quick-card.green  .quick-card-icon { background: rgba(34,197,94,.12);  }
+
+    .quick-card-text .title {
+      font-weight: 600;
+      font-size: .9rem;
+      color: var(--text);
+    }
+    .quick-card-text .subtitle {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .quick-card-arrow {
+      margin-left: auto;
+      color: var(--border);
+      font-size: 1rem;
+      transition: color .2s;
+    }
+    .quick-card:hover .quick-card-arrow { color: var(--muted); }
+
+    @media(max-width:640px){ .quick-cards{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+
+  <!-- ── Navbar with all navigation buttons ── -->
+  <nav class="navbar">
+    <div class="navbar-brand"><span class="dot"></span>LogiCare Platform</div>
+    <div class="navbar-links">
+      <a href="/dashboard" class="nav-btn active">🗂 Complaints</a>
+      <a href="/tracking"  class="nav-btn">📦 Tracking</a>
+      <a href="/analytics" class="nav-btn">📊 Analytics</a>
+      <span style="color:var(--muted);font-size:.82rem;margin-left:.5rem;">{{ agent }}</span>
+      <a href="/logout"><button class="btn-logout">Log Out</button></a>
+    </div>
+  </nav>
+
+  <div class="dash-wrapper">
+
+    <div class="page-header" style="margin-bottom:1.5rem;">
+      <div class="tag">Agent Dashboard</div>
+      <h1 style="font-size:1.8rem;">Complaint Management</h1>
+      <p>AI-powered complaint triage — category, priority, and suggested replies auto-generated.</p>
+    </div>
+
+    <!-- ── Quick Access Cards ── -->
+    <div class="quick-cards">
+      <a href="/tracking" class="quick-card blue">
+        <div class="quick-card-icon">📦</div>
+        <div class="quick-card-text">
+          <div class="title">Shipment Tracking</div>
+          <div class="subtitle">Track & monitor all shipments</div>
+        </div>
+        <div class="quick-card-arrow">→</div>
+      </a>
+      <a href="/analytics" class="quick-card green">
+        <div class="quick-card-icon">📊</div>
+        <div class="quick-card-text">
+          <div class="title">Analytics</div>
+          <div class="subtitle">Charts, SLA & delay reports</div>
+        </div>
+        <div class="quick-card-arrow">→</div>
+      </a>
+      <a href="/" class="quick-card orange">
+        <div class="quick-card-icon">🙋</div>
+        <div class="quick-card-text">
+          <div class="title">Customer Portal</div>
+          <div class="subtitle">View the complaint form</div>
+        </div>
+        <div class="quick-card-arrow">→</div>
+      </a>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value" id="statTotal">—</div></div>
+      <div class="stat-card"><div class="stat-label">Open</div><div class="stat-value orange" id="statOpen">—</div></div>
+      <div class="stat-card"><div class="stat-label">In Progress</div><div class="stat-value blue" id="statInProgress">—</div></div>
+      <div class="stat-card"><div class="stat-label">Resolved</div><div class="stat-value green" id="statResolved">—</div></div>
+      <div class="stat-card"><div class="stat-label">High Priority</div><div class="stat-value" style="color:var(--danger);" id="statHigh">—</div></div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="dash-toolbar">
+      <h2>All Complaints</h2>
+      <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
+        <select class="filter-select" id="filterStatus" onchange="applyFilter()">
+          <option value="All">All Statuses</option>
+          <option value="Open">Open</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Closed">Closed</option>
+        </select>
+        <select class="filter-select" id="filterPriority" onchange="applyFilter()">
+          <option value="All">All Priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        <button class="btn-primary" onclick="loadComplaints()" style="padding:7px 16px;font-size:.85rem;">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Customer</th>
+            <th>Tracking ID</th>
+            <th>Type</th>
+            <th>🤖 Category</th>
+            <th>🎯 Intent</th>
+            <th>⚡ Priority</th>
+            <th>Submitted</th>
+            <th>Status</th>
+            <th>Update</th>
+          </tr>
+        </thead>
+        <tbody id="complaintsBody">
+          <tr><td colspan="10"><div class="spinner"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <div class="toast" id="toast">✓ Updated</div>
+
+  <script>
+    let allComplaints = [];
+
+    async function loadComplaints() {
+      const tbody = document.getElementById('complaintsBody');
+      tbody.innerHTML = '<tr><td colspan="10"><div class="spinner"></div></td></tr>';
+      try {
+        const res  = await fetch('/api/complaints');
+        const data = await res.json();
+        if (!data.success) { tbody.innerHTML='<tr><td colspan="10" class="empty-state">⚠️ Failed to load.</td></tr>'; return; }
+        allComplaints = data.complaints;
+        updateStats(allComplaints);
+        applyFilter();
+      } catch {
+        tbody.innerHTML = '<tr><td colspan="10" class="empty-state">⚠️ Network error.</td></tr>';
+      }
+    }
+
+    function updateStats(c) {
+      document.getElementById('statTotal').textContent      = c.length;
+      document.getElementById('statOpen').textContent       = c.filter(x=>x.status==='Open').length;
+      document.getElementById('statInProgress').textContent = c.filter(x=>x.status==='In Progress').length;
+      document.getElementById('statResolved').textContent   = c.filter(x=>x.status==='Resolved').length;
+      document.getElementById('statHigh').textContent       = c.filter(x=>x.ai_priority==='High').length;
+    }
+
+    function applyFilter() {
+      const s = document.getElementById('filterStatus').value;
+      const p = document.getElementById('filterPriority').value;
+      const filtered = allComplaints.filter(c =>
+        (s==='All' || c.status===s) && (p==='All' || c.ai_priority===p)
+      );
+      renderTable(filtered);
+    }
+
+    function renderTable(complaints) {
+      const tbody = document.getElementById('complaintsBody');
+      if (!complaints.length) { tbody.innerHTML='<tr><td colspan="10" class="empty-state">No complaints found.</td></tr>'; return; }
+      tbody.innerHTML = complaints.map(c => {
+        const priClass = 'badge badge-priority-' + (c.ai_priority||'medium').toLowerCase();
+        return `
+          <tr>
+            <td style="color:var(--muted);">#${c.id}</td>
+            <td>
+              <div style="font-weight:500;">${esc(c.name)}</div>
+              <div style="color:var(--muted);font-size:.78rem;">${esc(c.email)}</div>
+            </td>
+            <td style="font-family:monospace;color:var(--accent2);">${esc(c.tracking_id)}</td>
+            <td style="font-size:.82rem;">${esc(c.complaint_type)}</td>
+            <td><span class="badge-cat">${esc(c.ai_category||'—')}</span></td>
+            <td style="color:var(--muted);font-size:.8rem;max-width:160px;">
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(c.ai_intent)}">${esc(c.ai_intent||'—')}</div>
+              ${c.ai_suggested_reply ? `<span class="reply-toggle" onclick="toggleReply(${c.id})">💬 view reply</span>` : ''}
+            </td>
+            <td><span class="badge ${priClass}">${c.ai_priority||'Medium'}</span></td>
+            <td style="color:var(--muted);font-size:.8rem;white-space:nowrap;">${c.submitted_at}</td>
+            <td>${statusBadge(c.status)}</td>
+            <td>
+              <select class="status-select" onchange="updateStatus(${c.id}, this.value)">
+                <option ${c.status==='Open'        ?'selected':''}>Open</option>
+                <option ${c.status==='In Progress' ?'selected':''}>In Progress</option>
+                <option ${c.status==='Resolved'    ?'selected':''}>Resolved</option>
+                <option ${c.status==='Closed'      ?'selected':''}>Closed</option>
+              </select>
+            </td>
+          </tr>
+          <tr class="reply-row" id="reply-${c.id}">
+            <td colspan="10"><strong style="color:var(--accent2);font-style:normal;">🤖 Suggested Reply:</strong><br/>${esc(c.ai_suggested_reply||'')}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function toggleReply(id) {
+      const row = document.getElementById('reply-' + id);
+      row.style.display = row.style.display === 'table-row' ? 'none' : 'table-row';
+    }
+
+    async function updateStatus(id, status) {
+      try {
+        const res  = await fetch('/api/update_status', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, status}) });
+        const data = await res.json();
+        if (data.success) {
+          const c = allComplaints.find(x=>x.id===id);
+          if (c) c.status = status;
+          updateStats(allComplaints);
+          applyFilter();
+          showToast('✓ Status → ' + status);
+        }
+      } catch { showToast('⚠️ Error'); }
+    }
+
+    function statusBadge(s) {
+      const m = {'Open':'badge-open','In Progress':'badge-inprogress','Resolved':'badge-resolved','Closed':'badge-closed'};
+      return `<span class="badge ${m[s]||''}">${s}</span>`;
+    }
+
+    function esc(s) {
+      return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    loadComplaints();
+  </script>
+
+</body>
+</html>

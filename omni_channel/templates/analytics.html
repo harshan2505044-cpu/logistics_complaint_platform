@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Analytics — LogiCare</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+  <!-- Chart.js from CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1rem; margin-bottom:2rem; }
+    .kpi-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.1rem 1.3rem; }
+    .kpi-card .kpi-label { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; margin-bottom:5px; }
+    .kpi-card .kpi-val { font-family:'Syne',sans-serif; font-size:1.9rem; font-weight:800; line-height:1; color:var(--text); }
+    .kpi-card .kpi-sub { font-size:.75rem; color:var(--muted); margin-top:4px; }
+
+    .charts-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-bottom:1.25rem; }
+    .charts-grid.full { grid-template-columns:1fr; }
+    .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:1.25rem; }
+    .chart-card h3 { font-size:.85rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; margin-bottom:1rem; }
+    .chart-wrap { position:relative; height:220px; }
+
+    /* SLA gauge */
+    .sla-ring { display:flex; flex-direction:column; align-items:center; justify-content:center; height:220px; }
+    .sla-number { font-family:'Syne',sans-serif; font-size:3rem; font-weight:800; }
+    .sla-label { color:var(--muted); font-size:.85rem; }
+
+    /* Delay table */
+    .mini-table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    .mini-table th { color:var(--muted); font-size:.7rem; text-transform:uppercase; letter-spacing:.06em; padding:6px 10px; text-align:left; border-bottom:1px solid var(--border); }
+    .mini-table td { padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.03); color:var(--text); }
+    .mini-table tr:last-child td { border-bottom:none; }
+    .rate-bar-wrap { background:var(--bg); border-radius:20px; height:6px; width:80px; display:inline-block; vertical-align:middle; margin-left:6px; }
+    .rate-bar { height:100%; border-radius:20px; background:var(--danger); }
+
+    @media(max-width:700px){ .charts-grid{ grid-template-columns:1fr; } }
+    .nav-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:8px;font-family:"IBM Plex Sans",sans-serif;font-size:.83rem;font-weight:500;text-decoration:none;border:1px solid var(--border);color:var(--muted);background:transparent;transition:all .2s;}
+    .nav-btn:hover{border-color:var(--accent2);color:var(--accent2);text-decoration:none;}
+    .nav-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(249,115,22,.07);}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-brand"><span class="dot"></span>LogiCare Platform</div>
+    <div class="navbar-links">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/tracking">Tracking</a>
+      <a href="/analytics" style="color:var(--accent);">Analytics</a>
+      <span style="color:var(--muted);font-size:.85rem;">{{ agent }}</span>
+      <a href="/logout"><button class="btn-logout">Log Out</button></a>
+    </div>
+  </nav>
+
+  <div class="dash-wrapper">
+    <div class="page-header" style="margin-bottom:1.5rem;">
+      <div class="tag">Analytics</div>
+      <h1 style="font-size:1.8rem;">Operations Dashboard</h1>
+      <p>Complaint trends, SLA compliance, delay patterns, and resolution insights.</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card"><div class="kpi-label">Total Complaints</div><div class="kpi-val" id="kTotal">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Open Complaints</div><div class="kpi-val" style="color:var(--danger);" id="kOpen">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">High Priority</div><div class="kpi-val" style="color:var(--warning);" id="kHigh">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Shipments</div><div class="kpi-val" style="color:var(--accent2);" id="kShip">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Delayed</div><div class="kpi-val" style="color:var(--danger);" id="kDelayed">—</div><div class="kpi-sub" id="kDelayRate"></div></div>
+      <div class="kpi-card"><div class="kpi-label">Delivered</div><div class="kpi-val" style="color:var(--success);" id="kDelivered">—</div></div>
+      <div class="kpi-card"><div class="kpi-label">Lost Packages</div><div class="kpi-val" style="color:var(--danger);" id="kLost">—</div></div>
+    </div>
+
+    <!-- Row 1: Complaints over time + Category donut -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>📈 Complaints Over Time (30 days)</h3>
+        <div class="chart-wrap"><canvas id="chartComplaintsTime"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>📂 Complaints by Category</h3>
+        <div class="chart-wrap"><canvas id="chartCategory"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Priority bar + Status donut -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>⚡ Priority Breakdown</h3>
+        <div class="chart-wrap"><canvas id="chartPriority"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>🔄 Complaint Status Distribution</h3>
+        <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 3: SLA gauge + Shipments over time -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>✅ SLA Compliance Rate</h3>
+        <div style="display:flex;align-items:center;justify-content:space-around;height:220px;">
+          <div class="sla-ring" style="flex:1;">
+            <div class="sla-number" id="slaRate" style="color:var(--success);">—%</div>
+            <div class="sla-label">Deliveries On Time</div>
+          </div>
+          <div style="flex:1;">
+            <canvas id="chartSLA" style="max-height:180px;"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>📦 Shipments Created (30 days)</h3>
+        <div class="chart-wrap"><canvas id="chartShipTime"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 4: Delay by courier table + Delay by route -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>🚚 Delay Rate by Courier</h3>
+        <div style="overflow-y:auto;max-height:220px;">
+          <table class="mini-table">
+            <thead><tr><th>Courier</th><th>Total</th><th>Delayed</th><th>Rate</th></tr></thead>
+            <tbody id="courierBody"><tr><td colspan="4" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="chart-card">
+        <h3>🗺️ Delay by Route (Top 8)</h3>
+        <div class="chart-wrap"><canvas id="chartRoutes"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Row 5: Shipment status breakdown -->
+    <div class="charts-grid full">
+      <div class="chart-card">
+        <h3>📊 Shipment Status Breakdown</h3>
+        <div class="chart-wrap" style="height:180px;"><canvas id="chartShipStatus"></canvas></div>
+      </div>
+    </div>
+
+  </div><!-- end dash-wrapper -->
+
+  <script>
+    // ── Chart.js global defaults ─────────────────────────────────────────
+    Chart.defaults.color = '#7a8099';
+    Chart.defaults.borderColor = '#2a2f42';
+    Chart.defaults.font.family = "'IBM Plex Sans', sans-serif";
+
+    const COLORS = {
+      orange: '#f97316', blue: '#38bdf8', green: '#22c55e',
+      red: '#ef4444', yellow: '#eab308', purple: '#a855f7',
+      teal: '#14b8a6', pink: '#ec4899'
+    };
+    const PALETTE = Object.values(COLORS);
+
+    function makeChart(id, type, data, options={}) {
+      const ctx = document.getElementById(id);
+      if (!ctx) return null;
+      return new Chart(ctx, {
+        type,
+        data,
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color:'#7a8099', font:{ size:11 } } } },
+          ...options
+        }
+      });
+    }
+
+    // ── Load KPIs ────────────────────────────────────────────────────────
+    async function loadKPIs() {
+      const res  = await fetch('/api/analytics/kpis');
+      const data = await res.json();
+      if (!data.success) return;
+      const k = data.kpis;
+      document.getElementById('kTotal').textContent    = k.total_complaints;
+      document.getElementById('kOpen').textContent     = k.open_complaints;
+      document.getElementById('kHigh').textContent     = k.high_priority;
+      document.getElementById('kShip').textContent     = k.total_shipments;
+      document.getElementById('kDelayed').textContent  = k.delayed_shipments;
+      document.getElementById('kDelayRate').textContent= k.delay_rate_pct + '% delay rate';
+      document.getElementById('kDelivered').textContent= k.delivered;
+      document.getElementById('kLost').textContent     = k.lost_shipments;
+    }
+
+    // ── Load Complaint Charts ────────────────────────────────────────────
+    async function loadComplaintCharts() {
+      const res  = await fetch('/api/analytics/complaints');
+      const data = await res.json();
+      if (!data.success) return;
+
+      // Complaints over time — line chart
+      const ot = data.over_time;
+      makeChart('chartComplaintsTime', 'line', {
+        labels:   ot.map(r=>r.date),
+        datasets: [{ label:'Complaints', data:ot.map(r=>r.count),
+          borderColor:COLORS.orange, backgroundColor:'rgba(249,115,22,.1)',
+          fill:true, tension:.4, pointRadius:3, pointBackgroundColor:COLORS.orange }]
+      }, { plugins:{ legend:{display:false} }, scales:{ y:{beginAtZero:true, grid:{color:'#1c2030'} }, x:{grid:{display:false}} } });
+
+      // Category donut
+      const cat = data.by_category;
+      makeChart('chartCategory', 'doughnut', {
+        labels:   cat.map(r=>r.category),
+        datasets: [{ data:cat.map(r=>r.count), backgroundColor:PALETTE,
+          borderColor:'#151820', borderWidth:2, hoverOffset:4 }]
+      }, { cutout:'65%' });
+
+      // Priority horizontal bar
+      const pri = data.by_priority;
+      const priColors = { High:COLORS.red, Medium:COLORS.yellow, Low:COLORS.green };
+      makeChart('chartPriority', 'bar', {
+        labels:   pri.map(r=>r.priority),
+        datasets: [{ label:'Count', data:pri.map(r=>r.count),
+          backgroundColor: pri.map(r=>priColors[r.priority]||COLORS.blue),
+          borderRadius:6 }]
+      }, { indexAxis:'y', plugins:{legend:{display:false}},
+           scales:{ x:{beginAtZero:true, grid:{color:'#1c2030'} }, y:{grid:{display:false}} } });
+
+      // Status donut
+      const st = data.by_status;
+      const stColors = { Open:COLORS.red, 'In Progress':COLORS.yellow, Resolved:COLORS.green, Closed:'#7a8099' };
+      makeChart('chartStatus', 'doughnut', {
+        labels:   st.map(r=>r.status),
+        datasets: [{ data:st.map(r=>r.count),
+          backgroundColor: st.map(r=>stColors[r.status]||COLORS.blue),
+          borderColor:'#151820', borderWidth:2, hoverOffset:4 }]
+      }, { cutout:'65%' });
+    }
+
+    // ── Load Shipment Charts ─────────────────────────────────────────────
+    async function loadShipmentCharts() {
+      const res  = await fetch('/api/analytics/shipments');
+      const data = await res.json();
+      if (!data.success) return;
+
+      // SLA gauge donut
+      const sla = data.sla;
+      document.getElementById('slaRate').textContent = sla.rate_pct + '%';
+      document.getElementById('slaRate').style.color = sla.rate_pct >= 70 ? 'var(--success)' : 'var(--danger)';
+      makeChart('chartSLA', 'doughnut', {
+        labels:   ['On Time', 'Breached'],
+        datasets: [{ data:[sla.compliant, sla.breached],
+          backgroundColor:[COLORS.green, COLORS.red],
+          borderColor:'#151820', borderWidth:2 }]
+      }, { cutout:'70%', plugins:{ legend:{position:'bottom'} } });
+
+      // Shipments over time
+      const ot = data.over_time;
+      makeChart('chartShipTime', 'bar', {
+        labels:   ot.map(r=>r.date),
+        datasets: [{ label:'Shipments', data:ot.map(r=>r.count),
+          backgroundColor:'rgba(56,189,248,.6)', borderRadius:4,
+          borderColor:COLORS.blue, borderWidth:1 }]
+      }, { plugins:{legend:{display:false}},
+           scales:{ y:{beginAtZero:true, grid:{color:'#1c2030'} }, x:{grid:{display:false}} } });
+
+      // Courier delay table
+      const couriers = data.delay_by_courier;
+      document.getElementById('courierBody').innerHTML = couriers.map(c => `
+        <tr>
+          <td>${c.courier}</td>
+          <td>${c.total}</td>
+          <td style="color:var(--danger);">${c.delayed}</td>
+          <td>
+            ${c.rate_pct}%
+            <span class="rate-bar-wrap"><span class="rate-bar" style="width:${Math.min(c.rate_pct,100)}%;"></span></span>
+          </td>
+        </tr>`).join('');
+
+      // Route delay bar chart
+      const routes = data.delay_by_route;
+      makeChart('chartRoutes', 'bar', {
+        labels:   routes.map(r=>r.route),
+        datasets: [
+          { label:'Total', data:routes.map(r=>r.total), backgroundColor:'rgba(56,189,248,.3)', borderRadius:4 },
+          { label:'Delayed', data:routes.map(r=>r.delayed||0), backgroundColor:COLORS.red, borderRadius:4 }
+        ]
+      }, { scales:{ y:{beginAtZero:true, grid:{color:'#1c2030'} },
+                    x:{grid:{display:false}, ticks:{font:{size:9}}} } });
+
+      // Shipment status breakdown horizontal bar
+      const sb = data.status_breakdown;
+      const sbColors = {'Order Placed':COLORS.purple,'Picked Up':COLORS.blue,'In Transit':COLORS.yellow,
+                        'At Sorting Facility':COLORS.orange,'Out for Delivery':COLORS.teal,'Delivered':COLORS.green};
+      makeChart('chartShipStatus', 'bar', {
+        labels:   sb.map(r=>r.status),
+        datasets: [{ label:'Shipments', data:sb.map(r=>r.count),
+          backgroundColor: sb.map(r=>sbColors[r.status]||COLORS.blue), borderRadius:6 }]
+      }, { indexAxis:'y', plugins:{legend:{display:false}},
+           scales:{ x:{beginAtZero:true, grid:{color:'#1c2030'} }, y:{grid:{display:false}} } });
+    }
+
+    // ── Bootstrap ────────────────────────────────────────────────────────
+    loadKPIs();
+    loadComplaintCharts();
+    loadShipmentCharts();
+  </script>
+</body>
+</html>

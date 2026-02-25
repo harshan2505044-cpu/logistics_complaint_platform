@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login — Logistics Platform</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+
+  <!-- ── Login Screen ── -->
+  <div class="login-wrapper">
+    <div class="login-box">
+
+      <!-- Logo / Branding -->
+      <div class="login-logo">
+        <div class="icon-wrap">📦</div>
+        <h1>LogiCare</h1>
+        <p>Complaint &amp; Communication Platform</p>
+      </div>
+
+      <!-- Login Card -->
+      <div class="card">
+        <div class="page-header" style="margin-bottom:1.5rem;">
+          <div class="tag">Agent Login</div>
+          <h1 style="font-size:1.5rem;">Welcome back</h1>
+          <p>Sign in to access the agent dashboard.</p>
+        </div>
+
+        <!-- Flask flashes error here -->
+        {% if error %}
+          <div class="alert error show" style="margin-bottom:1rem;">
+            ⚠️ {{ error }}
+          </div>
+        {% endif %}
+
+        <!-- Login Form — POST to /login -->
+        <form method="POST" action="/login">
+          <div class="form-grid">
+
+            <div class="form-group full">
+              <label for="username">Username</label>
+              <input type="text" id="username" name="username"
+                     placeholder="e.g. admin" required autocomplete="username"/>
+            </div>
+
+            <div class="form-group full">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password"
+                     placeholder="••••••••" required autocomplete="current-password"/>
+            </div>
+
+          </div>
+
+          <div style="margin-top:1.5rem;">
+            <button type="submit" class="btn-primary" style="width:100%;">
+              Sign In →
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Footer hint -->
+      <div class="login-footer">
+        Default credentials: <strong>admin</strong> / <strong>admin123</strong>
+        <br/>
+        <a href="/" style="color:var(--muted); margin-top:6px; display:inline-block;">
+          ← Submit a complaint instead
+        </a>
+      </div>
+
+    </div>
+  </div>
+
+</body>
+</html>
